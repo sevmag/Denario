@@ -1,6 +1,8 @@
 import subprocess
 import os
 import re
+import shutil
+import sys
 from pathlib import Path
 
 from .parameters import GraphState
@@ -8,6 +10,20 @@ from .prompts import fix_latex_bug_prompt
 from .tools import LLM_call, extract_latex_block, temp_file
 from .journal import LatexPresets
 from .latex_presets import journal_dict
+
+
+def _tectonic_binary() -> str:
+    """Locate the tectonic binary, preferring one alongside the active Python."""
+    sibling = Path(sys.executable).parent / "tectonic"
+    if sibling.exists():
+        return str(sibling)
+    found = shutil.which("tectonic")
+    if found:
+        return found
+    raise FileNotFoundError(
+        "tectonic not found. Install it (e.g. `conda install -c conda-forge tectonic` "
+        "or `brew install tectonic`) or place it on PATH."
+    )
 
 
 # Characters that should be escaped in BibTeX (outside math mode)
@@ -89,48 +105,26 @@ def compile_tex_document(state: dict, doc_name: str, doc_folder: str) -> None:
 
     file_path = Path(doc_name)
     doc_name = file_path.name
-    doc_stem = file_path.stem
-    bib_path = os.path.join(state['files']['Temp'], "bibliography.bib")
-
-    def run_xelatex(pass_num=None):
-        result = subprocess.run(["xelatex", doc_name], cwd=doc_folder,
-                                input="\n", capture_output=True, text=True)
-        if result.returncode != 0:
-            print("❌", end="", flush=True)
-            clean_files(doc_name, doc_folder)
-            log_output(result)
-            extract_latex_errors(state)
-            return False
-            #raise RuntimeError(f"XeLaTeX failed (pass {pass_num}):\n{result.stderr}")
-        return True
-
-    def run_bibtex():
-        result = subprocess.run(["bibtex", doc_stem], cwd=doc_folder,
-                                capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RuntimeError(f"BibTeX failed:\n{result.stderr}")
 
     def log_output(result):
         with open(state['files']['LaTeX_log'], 'a') as f:
             f.write("---- STDOUT ----\n")
-            f.write(result.stdout)
+            f.write(result.stdout or "")
             f.write("---- STDERR ----\n")
-            f.write(result.stderr)
+            f.write(result.stderr or "")
 
-    # Pass 1
-    if not(run_xelatex(pass_num=1)):
+    # Tectonic does multi-pass + bibliography in a single invocation.
+    result = subprocess.run(
+        [_tectonic_binary(), "--keep-intermediates", "--keep-logs",
+         "--chatter", "minimal", doc_name],
+        cwd=doc_folder, capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        print("❌", end="", flush=True)
+        clean_files(doc_name, doc_folder)
+        log_output(result)
+        extract_latex_errors(state)
         return False
-
-    # Bibliography step if needed
-    if os.path.exists(bib_path):
-        run_bibtex()
-        total_passes = 3
-    else:
-        total_passes = 2
-
-    # Additional passes
-    for i in range(2, total_passes + 1):
-        run_xelatex(pass_num=i)
 
     print("✅", end="", flush=True)
     clean_files(doc_name, doc_folder)
@@ -148,48 +142,27 @@ def compile_latex(state: GraphState, paper_name: str) -> None:
     # get the paper stem
     paper_stem = Path(paper_name).stem
 
-    def run_xelatex():
-        return subprocess.run(["xelatex", "-interaction=nonstopmode", "-file-line-error", paper_name],
-                              cwd=state['files']['Paper_folder'],
-                              input="\n", capture_output=True,
-                              text=True, check=True)
-
-    def run_bibtex():
-        subprocess.run(["bibtex", paper_stem],
-                       cwd=state['files']['Paper_folder'],
-                       capture_output=True, text=True)
-
-    def log_output(i, result_or_error, is_error=False):
+    def log_output(label, result_or_error, is_error=False):
         with open(state['files']['LaTeX_log'], 'a') as f:
-            f.write(f"\n==== {'ERROR' if is_error else 'PASS'} on iteration {i} ====\n")
+            f.write(f"\n==== {'ERROR' if is_error else 'PASS'} on {label} ====\n")
             f.write("---- STDOUT ----\n")
             f.write(result_or_error.stdout or "")
             f.write("---- STDERR ----\n")
             f.write(result_or_error.stderr or "")
 
-    # Try to compile it the first time
-    print(f'Compiling {paper_stem}'.ljust(33,'.'), end="", flush=True)
+    print(f'Compiling {paper_stem}'.ljust(33, '.'), end="", flush=True)
     try:
-        run_xelatex()
+        result = subprocess.run(
+            [_tectonic_binary(), "--keep-intermediates", "--keep-logs",
+             "--chatter", "minimal", paper_name],
+            cwd=state['files']['Paper_folder'],
+            capture_output=True, text=True, check=True,
+        )
+        log_output("tectonic", result)
         print("✅", end="", flush=True)
     except subprocess.CalledProcessError as e:
-        log_output("Pass 1", e, is_error=True)
+        log_output("tectonic", e, is_error=True)
         print("❌", end="", flush=True)
-
-    # if there is bibliography, compile it
-    further_iterations = 1
-    if os.path.exists(f"{state['files']['Paper_folder']}/bibliography.bib"):
-        run_bibtex()
-        further_iterations =2
-
-    # Compile it two more times to put references and citations
-    for i in range(further_iterations):        
-        try:
-            run_xelatex()
-            print("✅", end="", flush=True)
-        except subprocess.CalledProcessError as e:
-            log_output(f"Final Pass {i+1}", e, is_error=True)
-            print("❌", end="", flush=True)
 
     # remove auxiliary files
     for fin in [f'{paper_stem}.aux', f'{paper_stem}.log', f'{paper_stem}.out',
