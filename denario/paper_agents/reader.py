@@ -7,6 +7,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
+from langchain_deepseek import ChatDeepSeek
 
 from .parameters import GraphState
 from .latex_presets import journal_dict
@@ -24,7 +25,7 @@ def preprocess_node(state: GraphState, config: RunnableConfig):
                                                 temperature=state['llm']['temperature'],
                                                 google_api_key=state["keys"].GEMINI)
 
-    elif any(key in state['llm']['model'] for key in ['gpt', 'o3']):
+    elif any(key in state['llm']['model'] for key in ['gpt', 'o3', 'o4']):
         state['llm']['llm'] = ChatOpenAI(model=state['llm']['model'],
                                          temperature=state['llm']['temperature'],
                                          openai_api_key=state["keys"].OPENAI)
@@ -33,7 +34,12 @@ def preprocess_node(state: GraphState, config: RunnableConfig):
         state['llm']['llm'] = ChatAnthropic(model=state['llm']['model'],
                                             temperature=state['llm']['temperature'],
                                             anthropic_api_key=state["keys"].ANTHROPIC)
-    
+
+    elif 'deepseek' in state['llm']['model']:
+        state['llm']['llm'] = ChatDeepSeek(model=state['llm']['model'],
+                                           temperature=state['llm']['temperature'],
+                                           api_key=state["keys"].DEEPSEEK)
+
     # set the tokens usage
     state['tokens'] = {'ti': 0, 'to': 0, 'i': 0, 'o': 0}
 

@@ -19,6 +19,7 @@ dependencies = [
   "langchain-anthropic>=0.3.10",
   "langchain-openai>=0.3.12",
   "mistralai==1.9.11",
+  "langchain-deepseek",
   "langgraph>=0.3.25",
   "google-cloud-aiplatform",
   "google-ai-generativelanguage>=0.6.17",
