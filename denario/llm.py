@@ -65,6 +65,46 @@ gpt5mini = LLM(name="gpt-5-mini",
                temperature=None)
 """`gpt-5-mini` model."""
 
+gpt51 = LLM(name="gpt-5.1",
+            max_output_tokens=128000,
+            temperature=None)
+"""`gpt-5.1` model."""
+
+gpt52 = LLM(name="gpt-5.2",
+            max_output_tokens=128000,
+            temperature=None)
+"""`gpt-5.2` model."""
+
+gpt54 = LLM(name="gpt-5.4",
+            max_output_tokens=128000,
+            temperature=None)
+"""`gpt-5.4` model."""
+
+gpt54mini = LLM(name="gpt-5.4-mini",
+                max_output_tokens=128000,
+                temperature=None)
+"""`gpt-5.4-mini` model."""
+
+gpt54nano = LLM(name="gpt-5.4-nano",
+                max_output_tokens=128000,
+                temperature=None)
+"""`gpt-5.4-nano` model."""
+
+gpt54pro = LLM(name="gpt-5.4-pro",
+               max_output_tokens=128000,
+               temperature=None)
+"""`gpt-5.4-pro` model."""
+
+gpt55 = LLM(name="gpt-5.5",
+            max_output_tokens=128000,
+            temperature=None)
+"""`gpt-5.5` model."""
+
+gpt55pro = LLM(name="gpt-5.5-pro",
+               max_output_tokens=128000,
+               temperature=None)
+"""`gpt-5.5-pro` model."""
+
 claude37sonnet = LLM(name="claude-3-7-sonnet-20250219",
                      max_output_tokens=64000,
                      temperature=0)
@@ -92,6 +132,14 @@ models : Dict[str, LLM] = {
                             "gpt-4.5" : gpt45,
                             "gpt-5" : gpt5,
                             "gpt-5-mini" : gpt5mini,
+                            "gpt-5.1" : gpt51,
+                            "gpt-5.2" : gpt52,
+                            "gpt-5.4" : gpt54,
+                            "gpt-5.4-mini" : gpt54mini,
+                            "gpt-5.4-nano" : gpt54nano,
+                            "gpt-5.4-pro" : gpt54pro,
+                            "gpt-5.5" : gpt55,
+                            "gpt-5.5-pro" : gpt55pro,
                             "claude-3.7-sonnet" : claude37sonnet,
                             "claude-4-opus" : claude4opus,
                             "claude-4.1-opus" : claude41opus,
